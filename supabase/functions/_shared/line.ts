@@ -92,5 +92,7 @@ export function formatRows(rows: Row[]) {
     lines.push(`🟠 ใกล้หมด (${low.length})`);
     low.slice(0, 25).forEach((r) => lines.push(`• ${r.name} เหลือ ${r.quantity} (จุดสั่งซื้อ ${r.reorder_point})`));
   }
+  const hidden = Math.max(out.length - 25, 0) + Math.max(low.length - 25, 0);
+  if (hidden) lines.push("", `…และอีก ${hidden} รายการ`);
   return lines.join("\n");
 }

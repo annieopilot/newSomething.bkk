@@ -1,5 +1,7 @@
 // supabase/functions/stock-alert/index.ts
-// เรียกโดย pg_cron: แจ้งเฉพาะสินค้าที่ "เพิ่งเปลี่ยนเป็นใกล้หมด/หมด" รวมเป็นข้อความเดียว
+// เรียกโดย pg_cron ทุกเช้า: แจ้งสินค้าใกล้หมด (ยอด <= จุดสั่งซื้อ) / หมด "ทุกตัว ทุกวัน" จนกว่าจะเติมของ
+// (เจ้าของสั่ง 30 พ.ย. 2026 — เดิมแจ้งครั้งเดียวตอนเปลี่ยนสถานะ ของที่ค้างใกล้หมดจึงเงียบไปหลายสัปดาห์)
+// ตัวที่เพิ่งเข้าเกณฑ์ / สถานะเพิ่งเปลี่ยน มี 🆕 นำหน้า
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type Row, canPush, formatRows, pushText } from "../_shared/line.ts";
 
@@ -22,13 +24,15 @@ Deno.serve(async (req) => {
   const last = new Map((states ?? []).map((s) => [s.product_id, s.status]));
   const stock = rows as Row[];
 
-  // สถานะเปลี่ยนเป็น low/out และยังไม่เคยแจ้งสถานะนี้
-  const fresh = stock.filter((r) => r.status !== "ok" && last.get(r.product_id) !== r.status);
+  // ใกล้หมด/หมดทุกตัว — ตัวที่ยังไม่เคยแจ้งสถานะนี้ ติด 🆕
+  const fresh = stock
+    .filter((r) => r.status !== "ok")
+    .map((r) => (last.get(r.product_id) === r.status ? r : { ...r, name: `🆕 ${r.name}` }));
   // กลับมา ok แล้ว -> ล้างสถานะ เพื่อให้แจ้งใหม่ได้ถ้าลดลงอีกครั้ง
   const recovered = stock.filter((r) => r.status === "ok" && last.has(r.product_id)).map((r) => r.product_id);
   if (recovered.length) await db.from("stock_alert_state").delete().in("product_id", recovered);
 
-  if (!fresh.length) return json({ sent: false, reason: "nothing new" });
+  if (!fresh.length) return json({ sent: false, reason: "nothing low" });
 
   const { data: targets } = await db.from("line_targets").select("group_id");
   const date = new Date().toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium" });

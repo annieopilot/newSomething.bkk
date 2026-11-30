@@ -502,8 +502,9 @@ export function IngredientModal({
                 <div className="relative">
                   <input
                     type="number"
-                    step="0.01"
+                    step="any" // ฐานข้อมูลเก็บ 4 ตำแหน่ง เช่น โกโก้ 0.675 บาท/กรัม
                     min="0"
+                    inputMode="decimal"
                     placeholder="0.00"
                     value={formData.costPerUnit || ''}
                     onChange={(e) => setFormData({ ...formData, costPerUnit: parseFloat(e.target.value) || 0 })}
