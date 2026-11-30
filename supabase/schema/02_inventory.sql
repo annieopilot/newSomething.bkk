@@ -121,6 +121,7 @@ alter table public.items add column if not exists tare_weight numeric(10, 2) not
   check (tare_weight >= 0);
 -- false = ไม่ต้องแจ้งเตือนใน LINE เมื่อสินค้านี้ใกล้หมด/หมด (ดู supabase/one-off/2026-11-14_item_alert_toggle.sql)
 alter table public.items add column if not exists alert_enabled boolean not null default true;
+alter table public.items add column if not exists selling_price numeric(12, 2) check (selling_price >= 0); -- ราคาขาย (null = ยังไม่ตั้ง)
 
 create index if not exists items_category_idx on public.items (category_id);
 create index if not exists items_active_idx   on public.items (is_active);
@@ -387,7 +388,8 @@ select
   i.created_at,
   i.updated_at,
   i.updated_by,
-  i.alert_enabled
+  i.alert_enabled,
+  i.selling_price
 from public.items i
 join public.units u                on u.code = i.unit_code
 left join public.item_categories c on c.id = i.category_id

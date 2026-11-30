@@ -67,6 +67,7 @@ function snapshotToIngredient(s: StockSnapshotItem, live: Ingredient | undefined
     notes: null,
     packageQuantity: null,
     alertEnabled: true,
+    sellingPrice: null,
     ...live,
     id: s.itemId,
     name: s.name,

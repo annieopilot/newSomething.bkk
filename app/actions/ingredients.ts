@@ -103,6 +103,7 @@ function mapRow(row: any): Ingredient {
     suggestedOrderQty: toNumber(row.suggested_order_qty),
     category: row.category ?? null,
     costPerUnit: toNumber(row.cost_per_unit),
+    sellingPrice: row.selling_price == null ? null : toNumber(row.selling_price),
     stockValue: toNumber(row.stock_value),
     barcode: row.barcode ?? null,
     supplier: row.supplier ?? null,
@@ -236,6 +237,10 @@ async function itemPayload(client: Client, data: Partial<IngredientInput>) {
   if (data.category !== undefined) payload.category_id = await resolveNamedId(client, 'item_categories', data.category);
   if (data.supplier !== undefined) payload.default_supplier_id = await resolveNamedId(client, 'suppliers', data.supplier);
   if (data.costPerUnit !== undefined) payload.cost_per_unit = Math.max(0, Number(data.costPerUnit) || 0);
+  if (data.sellingPrice !== undefined) {
+    const price = Number(data.sellingPrice);
+    payload.selling_price = price > 0 ? price : null;
+  }
   if (data.minStockLevel !== undefined) payload.reorder_point = Math.max(0, Number(data.minStockLevel) || 0);
   if (data.alertEnabled !== undefined) payload.alert_enabled = data.alertEnabled;
   if (data.tareWeight !== undefined) payload.tare_weight = Math.max(0, Number(data.tareWeight) || 0);

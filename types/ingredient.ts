@@ -14,6 +14,7 @@ export interface Ingredient {
   suggestedOrderQty: number;
   category: string | null;
   costPerUnit: number;
+  sellingPrice: number | null; // ราคาขาย (items.selling_price) — null = ยังไม่ตั้ง
   stockValue: number;
   barcode: string | null;
   supplier: string | null;
@@ -63,6 +64,7 @@ export interface IngredientInput {
   alertEnabled?: boolean; // ส่งเฉพาะเมื่อเปลี่ยน
   category?: string;
   costPerUnit?: number;
+  sellingPrice?: number | null; // null = ล้างราคาขาย
   barcode?: string;
   supplier?: string;
   packageQuantity?: number;

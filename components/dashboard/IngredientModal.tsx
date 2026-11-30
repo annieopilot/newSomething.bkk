@@ -31,6 +31,7 @@ const emptyForm = (): IngredientInput => ({
   tareWeight: 0,
   minStockLevel: 0,
   costPerUnit: 0,
+  sellingPrice: null,
   barcode: '',
   supplier: '',
   notes: '',
@@ -82,6 +83,7 @@ export function IngredientModal({
         tareWeight: initialData.tareWeight || 0,
         minStockLevel: initialData.minStockLevel || 0,
         costPerUnit: initialData.costPerUnit || 0,
+        sellingPrice: initialData.sellingPrice ?? null,
         barcode: initialData.barcode || '',
         supplier: initialData.supplier || '',
         notes: initialData.notes || '',
@@ -493,7 +495,7 @@ export function IngredientModal({
               </button>
             </div>
 
-            {/* Cost, Supplier & Barcode */}
+            {/* Cost, Selling price, Supplier & Barcode */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -508,6 +510,29 @@ export function IngredientModal({
                     placeholder="0.00"
                     value={formData.costPerUnit || ''}
                     onChange={(e) => setFormData({ ...formData, costPerUnit: parseFloat(e.target.value) || 0 })}
+                    className="w-full h-12 pl-4 pr-12 rounded-lg border border-slate-300 bg-card text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
+                  />
+                  <span className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-xs text-slate-500">
+                    บาท
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  ราคาขาย (บาท / {formData.unit})
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    inputMode="decimal"
+                    placeholder="ยังไม่ตั้ง"
+                    value={formData.sellingPrice ?? ''}
+                    onChange={(e) =>
+                      setFormData({ ...formData, sellingPrice: e.target.value === '' ? null : parseFloat(e.target.value) })
+                    }
                     className="w-full h-12 pl-4 pr-12 rounded-lg border border-slate-300 bg-card text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
                   />
                   <span className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-xs text-slate-500">
