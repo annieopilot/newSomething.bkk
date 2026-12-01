@@ -1,9 +1,9 @@
 // supabase/functions/stock-alert/index.ts
 // เรียกโดย pg_cron ทุกเช้า: แจ้งสินค้าใกล้หมด (ยอด <= จุดสั่งซื้อ) / หมด "ทุกตัว ทุกวัน" จนกว่าจะเติมของ
 // (เจ้าของสั่ง 30 พ.ย. 2026 — เดิมแจ้งครั้งเดียวตอนเปลี่ยนสถานะ ของที่ค้างใกล้หมดจึงเงียบไปหลายสัปดาห์)
-// ตัวที่เพิ่งเข้าเกณฑ์ / สถานะเพิ่งเปลี่ยน มี 🆕 นำหน้า
+// ตัวที่เพิ่งเข้าเกณฑ์ / สถานะเพิ่งเปลี่ยน มี 🆕 ต่อท้ายชื่อ — รูปแบบข้อความอยู่ที่ formatStockMessage (_shared/line.ts)
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { type Row, canPush, formatRows, pushText } from "../_shared/line.ts";
+import { type Row, canPush, formatStockMessage, loadStockExtras, pushText, stockDate } from "../_shared/line.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const json = (o: unknown, status = 200) =>
@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
   // ใกล้หมด/หมดทุกตัว — ตัวที่ยังไม่เคยแจ้งสถานะนี้ ติด 🆕
   const fresh = stock
     .filter((r) => r.status !== "ok")
-    .map((r) => (last.get(r.product_id) === r.status ? r : { ...r, name: `🆕 ${r.name}` }));
+    .map((r) => ({ ...r, isNew: last.get(r.product_id) !== r.status }));
   // กลับมา ok แล้ว -> ล้างสถานะ เพื่อให้แจ้งใหม่ได้ถ้าลดลงอีกครั้ง
   const recovered = stock.filter((r) => r.status === "ok" && last.has(r.product_id)).map((r) => r.product_id);
   if (recovered.length) await db.from("stock_alert_state").delete().in("product_id", recovered);
@@ -35,8 +35,13 @@ Deno.serve(async (req) => {
   if (!fresh.length) return json({ sent: false, reason: "nothing low" });
 
   const { data: targets } = await db.from("line_targets").select("group_id");
-  const date = new Date().toLocaleDateString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium" });
-  const text = `⚠️ แจ้งเตือนสต็อก ${date}\n\n${formatRows(fresh)}\n\nพิมพ์ /สต็อก เพื่อดูรายการทั้งหมด`;
+  const extras = await loadStockExtras(db, fresh);
+  const text = formatStockMessage(
+    fresh,
+    extras,
+    `⚠️ สต็อกวันนี้ ${stockDate()}`,
+    `${fresh.some((r) => r.isNew) ? "🆕 = เพิ่งเข้าเกณฑ์\n" : ""}พิมพ์ /สต็อก เพื่อดูยอดล่าสุด`,
+  );
 
   let delivered = 0;
   const skipped: unknown[] = [];

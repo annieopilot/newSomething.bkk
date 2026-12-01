@@ -3,7 +3,7 @@
 // ทุกคำสั่งต้องขึ้นต้นด้วย "/" ข้อความอื่นบอทไม่สนใจ
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { EXCEL_CMDS, EXCEL_HELP, excelExportText } from "../_shared/excel-export.ts";
-import { type Row, formatRows, lineGet, replyText, verifySignature } from "../_shared/line.ts";
+import { type Row, formatStockMessage, lineGet, loadStockExtras, stockDate, replyText, verifySignature } from "../_shared/line.ts";
 import { RECEIVE_HELP, receiveText, undoReceiveText } from "../_shared/receive.ts";
 import { REMINDER_EXAMPLES, REMINDER_HELP, formatThai, parseReminder } from "../_shared/reminder.ts";
 import { HISTORY_HELP, stockHistoryText } from "../_shared/stock-history.ts";
@@ -157,7 +157,9 @@ async function stockText() {
     console.error(error);
     return "ดึงข้อมูลสต็อกไม่สำเร็จ ลองใหม่อีกครั้ง";
   }
-  return data?.length ? formatRows(data as Row[]) : "✅ ตอนนี้ไม่มีสินค้าใกล้หมด";
+  if (!data?.length) return "✅ ตอนนี้ไม่มีสินค้าใกล้หมด";
+  const rows = data as Row[];
+  return formatStockMessage(rows, await loadStockExtras(db, rows), `📋 สต็อกตอนนี้ ${stockDate()}`);
 }
 
 Deno.serve(async (req) => {
