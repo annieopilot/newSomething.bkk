@@ -21,6 +21,8 @@ import {
 } from '@/app/actions/ingredients';
 import { loadStockHistory } from '@/app/actions/stock-history';
 import { StockSnapshotItem } from '@/types/stock-history';
+import { ExportButtons } from '@/components/ExportButtons';
+import { buildStockTable, type StockExportRow } from '@/lib/stock-export';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -109,6 +111,7 @@ export default function StockDashboardPage() {
   const [pastItems, setPastItems] = useState<Ingredient[]>([]);
   const [pastLoading, setPastLoading] = useState<boolean>(false);
   const [firstSnapshotDate, setFirstSnapshotDate] = useState<string | undefined>(undefined);
+  const [pastIsBackfill, setPastIsBackfill] = useState<boolean>(false);
   const viewRequest = useRef(0);
   const today = useSyncExternalStore(noSubscribe, todayInThailand, () => null);
 
@@ -121,6 +124,22 @@ export default function StockDashboardPage() {
     [shownIngredients, searchQuery, selectedCategory, statusFilter]
   );
   const stats = useMemo(() => computeInventoryStats(shownIngredients), [shownIngredients]);
+  // แถวสำหรับไฟล์ Excel/CSV — ทุกรายการของวันที่แสดงอยู่ (ไม่ขึ้นกับตัวกรอง/ค้นหา)
+  const exportRows = useMemo<StockExportRow[]>(
+    () =>
+      shownIngredients.map((i) => ({
+        category: i.category,
+        name: i.name,
+        sku: i.sku,
+        quantity: i.currentStock,
+        unit: i.unit,
+        costPerUnit: i.costPerUnit,
+        stockValue: i.stockValue,
+        reorderPoint: i.minStockLevel,
+        status: i.status,
+      })),
+    [shownIngredients]
+  );
 
   // Modals State
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -184,6 +203,7 @@ export default function StockDashboardPage() {
       return;
     }
     setFirstSnapshotDate(res.totals.at(-1)?.date);
+    setPastIsBackfill(!!res.totals.find((t) => t.date === next)?.isBackfill);
     const live = new Map(ingredients.map((item) => [item.id, item]));
     setPastItems(res.items.map((s) => snapshotToIngredient(s, live.get(s.itemId))));
   };
@@ -485,6 +505,20 @@ export default function StockDashboardPage() {
             ) : (
               <span className="text-slate-500">วันนี้ · ยอดล่าสุด</span>
             )}
+          </div>
+          {/* โหลดยอดของวันที่แสดงอยู่เป็นไฟล์ */}
+          <div className="basis-full flex items-center justify-end gap-2 text-xs">
+            <span className="text-slate-500 mr-auto">โหลดเป็นไฟล์</span>
+            <ExportButtons
+              disabled={pastLoading || loading || !today || exportRows.length === 0}
+              getTable={() =>
+                buildStockTable(exportRows, {
+                  date: viewDate ?? today ?? '',
+                  label: viewDate ? 'ยอด ณ สิ้นวัน' : 'ยอดล่าสุด',
+                  isBackfill: !!viewDate && pastIsBackfill,
+                })
+              }
+            />
           </div>
         </div>
 

@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Loader2, AlertCircle, CalendarDays } from 'lucide-react';
 import { loadStockComparison } from '@/app/actions/stock-history';
 import { StockComparison } from '@/types/stock-history';
 import { formatCurrency } from '@/lib/utils';
+import { ExportButtons } from '@/components/ExportButtons';
+import { buildUsageTable } from '@/lib/stock-export';
 
 const formatQty = (n: number) => new Intl.NumberFormat('th-TH', { maximumFractionDigits: 2 }).format(n);
 
@@ -49,7 +51,36 @@ export function UsageView({ dates }: { dates: string[] }) {
   }, [dates]);
 
   const [periodKey, setPeriodKey] = useState<string>(() => periods.find((p) => p.key === 'week')?.key ?? periods[0]?.key);
-  const period = periods.find((p) => p.key === periodKey) ?? periods[0];
+  // ช่วงที่เลือกเองจากปฏิทิน — null = ใช้ปุ่มช่วงสำเร็จรูป
+  const [custom, setCustom] = useState<Period | null>(null);
+  const period = custom ?? periods.find((p) => p.key === periodKey) ?? periods[0];
+
+  const latest = dates[0];
+  const earliest = dates[dates.length - 1];
+
+  const choose = (next: Period) => {
+    if (period && next.from === period.from && next.to === period.to) return;
+    setLoading(true);
+    setCustom(next);
+  };
+
+  /**
+   * ปฏิทินแสดงวันแรก–วันสุดท้ายของช่วง แต่การคำนวณใช้ยอดสิ้นวันก่อนวันแรก (from) กับยอดสิ้นวันสุดท้าย (to)
+   * ถ้าวันที่เลือกไม่มียอดที่จดไว้ จะใช้วันที่มียอดก่อนหน้าที่ใกล้ที่สุด
+   */
+  const pickStart = (day: string) => {
+    if (!period || !day) return;
+    const to = day > period.to ? onOrBefore(dates, day) : period.to;
+    const from = onOrBefore(dates, addDays(day, -1)) ?? earliest;
+    if (to && from < to) choose({ key: 'custom', label: 'เลือกเอง', from, to });
+  };
+  const pickEnd = (day: string) => {
+    if (!period || !day) return;
+    const to = onOrBefore(dates, day);
+    if (!to) return;
+    const from = period.from < to ? period.from : onOrBefore(dates, addDays(to, -1));
+    if (from && from < to) choose({ key: 'custom', label: 'เลือกเอง', from, to });
+  };
 
   const [data, setData] = useState<StockComparison | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -100,6 +131,7 @@ export function UsageView({ dates }: { dates: string[] }) {
             onClick={() => {
               if (p.key === period.key) return;
               setLoading(true);
+              setCustom(null);
               setPeriodKey(p.key);
             }}
             className={`h-10 rounded-lg text-sm font-semibold border touch-press ${
@@ -109,6 +141,37 @@ export function UsageView({ dates }: { dates: string[] }) {
             {p.label}
           </button>
         ))}
+      </div>
+
+      {/* เลือกช่วงเองจากปฏิทิน — แสดงช่วงที่กำลังดูอยู่เสมอ */}
+      <div
+        className={`p-3 rounded-xl border flex flex-wrap items-center gap-2 ${
+          custom ? 'bg-accent/5 border-accent/30' : 'bg-card border-slate-200'
+        }`}
+      >
+        <CalendarDays className="w-4 h-4 text-accent shrink-0" />
+        <span className="text-sm font-semibold text-ink">เลือกวัน</span>
+        <div className="ml-auto flex items-center gap-1.5 text-sm text-slate-500">
+          <input
+            type="date"
+            value={firstDay}
+            min={addDays(earliest, 1)}
+            max={latest}
+            onChange={(e) => pickStart(e.target.value)}
+            aria-label="ตั้งแต่วันที่"
+            className="h-10 px-2 rounded-lg border border-slate-300 bg-card text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+          />
+          <span>ถึง</span>
+          <input
+            type="date"
+            value={period.to}
+            min={addDays(earliest, 1)}
+            max={latest}
+            onChange={(e) => pickEnd(e.target.value)}
+            aria-label="ถึงวันที่"
+            className="h-10 px-2 rounded-lg border border-slate-300 bg-card text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+          />
+        </div>
       </div>
 
       {error && (
@@ -134,6 +197,14 @@ export function UsageView({ dates }: { dates: string[] }) {
                 ช่วงเดียวกันซื้อของเข้า <span className="font-semibold text-slate-700">{formatCurrency(data.receivedValue)}</span>
               </p>
             )}
+            {/* โหลดรายละเอียดทุกสินค้าของช่วงนี้เป็นไฟล์ */}
+            <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-500">โหลดเป็นไฟล์</span>
+              <ExportButtons
+                disabled={loading}
+                getTable={() => buildUsageTable(data, addDays(data.from, 1))}
+              />
+            </div>
           </section>
 
           <section className="bg-card rounded-xl border border-slate-200">

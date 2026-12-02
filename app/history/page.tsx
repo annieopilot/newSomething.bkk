@@ -8,6 +8,8 @@ import { loadStockHistory } from '@/app/actions/stock-history';
 import { DailyStockTotal, StockSnapshotItem } from '@/types/stock-history';
 import { UsageView } from '@/components/history/UsageView';
 import { formatCurrency } from '@/lib/utils';
+import { ExportButtons } from '@/components/ExportButtons';
+import { buildStockTable } from '@/lib/stock-export';
 
 /** "2026-11-05" → "พฤ. 5 พ.ย. 2569" */
 function thaiDate(iso: string): string {
@@ -213,6 +215,16 @@ export default function StockHistoryPage() {
                     .join(' · ')}
                 </p>
               )}
+              {/* โหลดของเหลือทุกชิ้นของวันนี้เป็นไฟล์ */}
+              <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-500">โหลดเป็นไฟล์</span>
+                <ExportButtons
+                  disabled={loading || items.length === 0}
+                  getTable={() =>
+                    buildStockTable(items, { date: current.date, label: 'ยอด ณ สิ้นวัน', isBackfill: current.isBackfill })
+                  }
+                />
+              </div>
             </section>
 
             <section className="bg-card rounded-xl border border-slate-200">
